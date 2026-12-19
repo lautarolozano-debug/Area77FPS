@@ -185,7 +185,7 @@ public class receiveDamage : MonoBehaviour
             Destroy(particles.gameObject, particleDestroyDelay);
         }
 
-        // 6. Suelta el Drop
+       // 6. Suelta el Drop (si ya tienes dropPrefab para monedas/otros)
         if (dropPrefab != null)
         {
             GameObject drop = Instantiate(dropPrefab, transform.position + dropOffset, Quaternion.identity);
@@ -195,6 +195,13 @@ public class receiveDamage : MonoBehaviour
                 Vector3 impulso = new Vector3(Random.Range(-1.5f, 1.5f), 4f, Random.Range(-1.5f, 1.5f));
                 rb.AddForce(impulso, ForceMode.Impulse);
             }
+        }
+
+        // Suma la kill y tira el emblema con 25% desde PlayerManager
+        PlayerManager pm = playerManager != null ? playerManager : FindFirstObjectByType<PlayerManager>();
+        if (pm != null)
+        {
+            pm.RegistrarKill(transform.position, true);
         }
 
         if (animator != null)
