@@ -20,6 +20,7 @@ public class GameManager : MonoBehaviour
     public bool isPaused { get; private set; }
     public bool isGameOver { get; private set; }
     public bool enMenuInicial { get; private set; }
+    public bool JuegoBloqueadoParaCamara => enMenuInicial || isPaused || isGameOver;
 
     void Awake()
     {
@@ -73,10 +74,23 @@ public class GameManager : MonoBehaviour
         PlayerManager player = FindFirstObjectByType<PlayerManager>();
         if (player != null) player.ActualizarTextosGuardado();
     }
-
+    private void AplicarCursorLibre()
+    {
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
     void Update()
     {
+
+        if (enMenuInicial || isPaused || isGameOver)
+        {
+            AplicarCursorLibre();
+            return;
+        }
+
         if (isGameOver || enMenuInicial) return;
+        if (GameManager.Instance != null && GameManager.Instance.JuegoBloqueadoParaCamara)
+            return;
 
         if (Input.GetKeyDown(KeyCode.Escape))
         {

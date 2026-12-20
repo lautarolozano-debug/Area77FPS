@@ -345,7 +345,13 @@ public class PlayerManager : MonoBehaviour
         if (resumenFinalTexts == null) return;
 
         string tiempoFormateado = FormatearTiempo(tiempoTranscurrido);
-        string resumen = $"Kills: {kills}\nEmblemas: {emblemas}\nTiempo: {tiempoFormateado}";
+        int scoreFinal = Mathf.RoundToInt(CalcularScoreTotal());
+        float mult = ObtenerMultiplicadorTiempo();
+
+        string resumen = $"Kills: {kills}\n" +
+                         $"Emblemas: {emblemas}\n" +
+                         $"Tiempo: {tiempoFormateado}\n" +
+                         $"Score: {scoreFinal} (x{mult:0.00})";
 
         foreach (TextMeshProUGUI txt in resumenFinalTexts)
         {
