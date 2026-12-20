@@ -5,6 +5,11 @@ using TMPro;
 
 public class receiveDamage : MonoBehaviour
 {
+    [Header("Drop Extra (Opcional - evitar duplicar emblema)")]
+    public bool usarDropExtra = false;
+    public GameObject dropPrefab;
+    public Vector3 dropOffset = new Vector3(0f, 0.9f, 0f);
+
     [Header("UI de Vida")]
     public TextMeshProUGUI healthText;
     public Image healthBarFill;
@@ -42,11 +47,6 @@ public class receiveDamage : MonoBehaviour
     public ParticleSystem deathParticlesPrefab;
     public Vector3 particleOffset = new Vector3(0f, 1f, 0f);
     public float particleDestroyDelay = 3f;
-
-    [Header("Drop Extra (Opcional - evitar duplicar emblema)")]
-    public bool usarDropExtra = false;
-    public GameObject dropPrefab;
-    public Vector3 dropOffset = new Vector3(0f, 0.5f, 0f);
 
     private bool isDead = false;
     private float nextAttackTime = 0f;
@@ -300,7 +300,6 @@ public class receiveDamage : MonoBehaviour
         {
             pm.RegistrarKill(transform.position, true);
         }
-
         Destroy(gameObject, tiempoDesaparecer);
     }
 }

@@ -241,7 +241,7 @@ public class PlayerManager : MonoBehaviour
     public float puntosPorEmblema = 1.5f;
     public GameObject emblemaPrefab;
     [Range(0f, 1f)] public float probabilidadDropEmblema = 0.25f;
-    public Vector3 offsetDropEmblema = new Vector3(0f, 0.8f, 0f);
+    public Vector3 offsetDropEmblema = new Vector3(0f, 0.5f, 0f);
 
     [Header("Tiempo y Multiplicador (3.0x -> 1.25x en 30 min)")]
     public float tiempoTranscurrido = 0f;
@@ -422,6 +422,7 @@ public class PlayerManager : MonoBehaviour
         {
             FinalizarConEstado(true);
         }
+
     }
 
     // Compatibilidad con scripts antiguos

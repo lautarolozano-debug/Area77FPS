@@ -424,6 +424,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c0daf3738a669dd418ffe9ed4f908321, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::receiveDamage
+  usarDropExtra: 0
+  dropPrefab: {fileID: 6478534367878162447, guid: 05367cfe2bd887c4cb636b0a99dcb99b, type: 3}
+  dropOffset: {x: 0, y: -0.2, z: 0}
   healthText: {fileID: 3539227384799710306}
   healthBarFill: {fileID: 6582569947408796654}
   fullHealthColor: {r: 0, g: 1, b: 0.016897917, a: 1}
@@ -449,9 +452,6 @@ MonoBehaviour:
   deathParticlesPrefab: {fileID: 198341595340134300, guid: c1c88308ebb5d2541a282905b854ee4c, type: 3}
   particleOffset: {x: 0, y: 0, z: 0}
   particleDestroyDelay: 3
-  usarDropExtra: 0
-  dropPrefab: {fileID: 6478534367878162447, guid: 05367cfe2bd887c4cb636b0a99dcb99b, type: 3}
-  dropOffset: {x: 0, y: 0, z: 0}
 --- !u!195 &7261664196992819173
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -462,7 +462,7 @@ NavMeshAgent:
   m_Enabled: 1
   m_AgentTypeID: 0
   m_Radius: 0.5
-  m_Speed: 3.5
+  m_Speed: 5
   m_Acceleration: 8
   avoidancePriority: 50
   m_AngularSpeed: 120

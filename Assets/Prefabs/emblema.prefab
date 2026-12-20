@@ -210,7 +210,7 @@ Transform:
   m_GameObject: {fileID: 6478534367878162447}
   serializedVersion: 2
   m_LocalRotation: {x: 0.0007095623, y: 0.0000790948, z: 0.012257558, w: 0.9999247}
-  m_LocalPosition: {x: -3.7, y: 1.7, z: 5.7}
+  m_LocalPosition: {x: -3.67, y: 0.6, z: 5.7}
   m_LocalScale: {x: 0.28458568, y: 0.3915194, z: 0.008127262}
   m_ConstrainProportionsScale: 0
   m_Children:
