@@ -218,7 +218,6 @@ using TMPro;
 
 public class PlayerManager : MonoBehaviour
 {
-    private const string CLAVE_COINS = "Partida_Emblemas";
     private const string CLAVE_KILLS = "Partida_Kills";
     private const string CLAVE_EMBLEMAS = "Partida_Emblemas";
     private const string CLAVE_TIEMPO = "Partida_Tiempo";
@@ -229,11 +228,6 @@ public class PlayerManager : MonoBehaviour
     public TextMeshProUGUI healthText;
     public Image healthBar;
 
-    [Header("Emblemas (se mantiene contador, NO gana por emblemas)")]
-    public int emblemas = 0;
-    public TextMeshProUGUI emblemasText;
-    public float puntosPorEmblema = 1.5f;
-
     [Header("Kills (Condición de Victoria)")]
     public int kills = 0;
     public int killsParaGanar = 10;
@@ -242,14 +236,16 @@ public class PlayerManager : MonoBehaviour
     public int puntosPorKill = 100;
 
     [Header("Emblemas (Drop 25% desde enemigos)")]
-    public int Emblemas = 0;
+    public int emblemas = 0;
+    public TextMeshProUGUI emblemasText;
+    public float puntosPorEmblema = 1.5f;
     public GameObject emblemaPrefab;
     [Range(0f, 1f)] public float probabilidadDropEmblema = 0.25f;
     public Vector3 offsetDropEmblema = new Vector3(0f, 0.8f, 0f);
 
     [Header("Tiempo y Multiplicador (3.0x -> 1.25x en 30 min)")]
     public float tiempoTranscurrido = 0f;
-    public float maxSegundosMultiplicador = 1800f; // 30 minutos
+    public float maxSegundosMultiplicador = 1800f;
     public float multiplicadorInicial = 3.0f;
     public float multiplicadorMinimo = 1.25f;
     public TextMeshProUGUI tiempoText;
@@ -275,8 +271,7 @@ public class PlayerManager : MonoBehaviour
 
     void Update()
     {
-        if (partidaTerminada) return;
-        if (Time.timeScale <= 0f) return;
+        if (partidaTerminada || Time.timeScale <= 0f) return;
 
         tiempoTranscurrido += Time.deltaTime;
         ActualizarTextosTiempoYScore();
@@ -297,7 +292,6 @@ public class PlayerManager : MonoBehaviour
 
     private void CargarDatosPartida()
     {
-        Emblemas = PlayerPrefs.GetInt(CLAVE_COINS, 0);
         kills = PlayerPrefs.GetInt(CLAVE_KILLS, 0);
         emblemas = PlayerPrefs.GetInt(CLAVE_EMBLEMAS, 0);
         tiempoTranscurrido = PlayerPrefs.GetFloat(CLAVE_TIEMPO, 0f);
@@ -308,7 +302,6 @@ public class PlayerManager : MonoBehaviour
 
     public void GuardarDatosPartida()
     {
-        PlayerPrefs.SetInt(CLAVE_COINS, Emblemas);
         PlayerPrefs.SetInt(CLAVE_KILLS, kills);
         PlayerPrefs.SetInt(CLAVE_EMBLEMAS, emblemas);
         PlayerPrefs.SetFloat(CLAVE_TIEMPO, tiempoTranscurrido);
@@ -318,19 +311,17 @@ public class PlayerManager : MonoBehaviour
         ActualizarResumenFinal();
     }
 
-    // Llamar SOLO desde los botones Reiniciar o Menú Inicial
     public void ReiniciarEstadisticasGuardadas()
     {
         partidaTerminada = false;
-        Emblemas = 0;
         kills = 0;
         emblemas = 0;
         tiempoTranscurrido = 0f;
 
-        PlayerPrefs.DeleteKey(CLAVE_COINS);
         PlayerPrefs.DeleteKey(CLAVE_KILLS);
         PlayerPrefs.DeleteKey(CLAVE_EMBLEMAS);
         PlayerPrefs.DeleteKey(CLAVE_TIEMPO);
+        PlayerPrefs.DeleteKey("Partida_Coins"); // Limpieza de clave vieja si existía
         PlayerPrefs.Save();
 
         ActualizarTextosGuardado();
@@ -342,7 +333,7 @@ public class PlayerManager : MonoBehaviour
     {
         if (textosGuardado == null) return;
 
-        string mensaje = $"Kills: {kills}  |  Emblemas: {Emblemas}  |  Monedas: {Emblemas}  |  Score: {Mathf.RoundToInt(CalcularScoreTotal())}";
+        string mensaje = $"Kills: {kills}  |  Emblemas: {emblemas}  |  Score: {Mathf.RoundToInt(CalcularScoreTotal())}";
         foreach (TextMeshProUGUI txt in textosGuardado)
         {
             if (txt != null) txt.text = mensaje;
@@ -398,15 +389,6 @@ public class PlayerManager : MonoBehaviour
         }
     }
 
-    public void AddCoins(int amount)
-    {
-        if (partidaTerminada) return;
-
-        Emblemas += amount;
-        GuardarDatosPartida();
-        UpdateUI();
-    }
-
     public void AddEmblema(int amount = 1)
     {
         if (partidaTerminada) return;
@@ -416,14 +398,19 @@ public class PlayerManager : MonoBehaviour
         UpdateUI();
     }
 
-    // Llamar al morir un enemigo (opcionalmente pasando su posición para dropear el emblema)
+    // Puente temporal por si algún pickup viejo sigue llamando a AddCoins
+    public void AddCoins(int amount)
+    {
+        AddEmblema(amount);
+    }
+
     public void RegistrarKill(Vector3 posicionEnemigo, bool intentarDropEmblema = true)
     {
         if (partidaTerminada) return;
 
         kills += 1;
 
-        if (intentarDropEmblema && emblemaPrefab != null && Random.value <= probabilidadDropEmblema)
+        if (intentarDropEmblema && emblemaPrefab != null && Random.value < probabilidadDropEmblema)
         {
             Instantiate(emblemaPrefab, posicionEnemigo + offsetDropEmblema, Quaternion.identity);
         }
@@ -437,7 +424,7 @@ public class PlayerManager : MonoBehaviour
         }
     }
 
-    // Compatibilidad si algún script viejo llama a AddExperience
+    // Compatibilidad con scripts antiguos
     public void AddExperience(int amount)
     {
         RegistrarKill(transform.position, false);
@@ -463,7 +450,7 @@ public class PlayerManager : MonoBehaviour
             healthBar.color = Color.Lerp(Color.red, Color.green, healthRatio);
         }
 
-        if (emblemasText != null) emblemasText.text = Emblemas.ToString() + " emblemas";
+        if (emblemasText != null) emblemasText.text = emblemas.ToString() + " emblemas";
         if (killsText != null) killsText.text = $"Kills: {kills} / {killsParaGanar}";
 
         ActualizarTextosTiempoYScore();

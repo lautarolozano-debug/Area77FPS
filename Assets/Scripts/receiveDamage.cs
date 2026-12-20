@@ -10,16 +10,29 @@ public class receiveDamage : MonoBehaviour
     public Image healthBarFill;
     public Color fullHealthColor = Color.green;
     public Color lowHealthColor = Color.red;
+    [Tooltip("0 para cambio instantáneo; >0 para suavizado.")]
+    public float smoothBarSpeed = 12f;
 
     [Header("Estadísticas y Ataque")]
+    public int maxHealth = 100;
     public int health = 100;
+    public int damagePerHit = 25;
+    public int damageToPlayer = 10;
     public float alcanceAtaqueReal = 1.6f;
     public float cooldownAtaque = 0.8f;
-    public EnemyNavigation enemyNavigation;
+    public string projectileTag = "Projectile";
+
+    [Header("Referencias")]
+    public Transform playerTransform;
+    public PlayerManager playerManager;
+    public NavMeshAgent agent;
+    public MonoBehaviour enemyNavigation; // Opcional; si tiene Die() se invoca por seguro
 
     [Header("Animación y Muerte")]
     public Animator animator;
-    public float tiempoDesaparecer = 2.5f; // Segundos antes de que desaparezca el cuerpo
+    public string isMovingParam = "IsMoving";
+    public string dieTriggerParam = "Die";
+    public float tiempoDesaparecer = 2.5f;
 
     [Header("Sonido al morir")]
     public AudioSource deathAudioSource;
@@ -30,80 +43,50 @@ public class receiveDamage : MonoBehaviour
     public Vector3 particleOffset = new Vector3(0f, 1f, 0f);
     public float particleDestroyDelay = 3f;
 
-    [Header("Objeto al morir (Drop)")]
+    [Header("Drop Extra (Opcional - evitar duplicar emblema)")]
+    public bool usarDropExtra = false;
     public GameObject dropPrefab;
     public Vector3 dropOffset = new Vector3(0f, 0.5f, 0f);
 
-    private NavMeshAgent agent;
-    private Transform playerTransform;
-    private PlayerManager playerManager;
-    private int damageToPlayer = 10;
-    private float nextAttackTime = 0f;
-    private int maxHealth;
     private bool isDead = false;
+    private float nextAttackTime = 0f;
+    private float targetFill = 1f;
+    private bool hasIsMovingParam = false;
+    private bool hasDieTriggerParam = false;
 
-    void Start()
+    void Awake()
     {
-        if (enemyNavigation == null)
-            enemyNavigation = GetComponent<EnemyNavigation>();
+        if (agent == null)
+            agent = GetComponent<NavMeshAgent>();
 
         if (animator == null)
-            animator = GetComponent<Animator>();
+            animator = GetComponentInChildren<Animator>();
 
-        agent = GetComponent<NavMeshAgent>();
+        if (playerManager == null)
+            playerManager = FindFirstObjectByType<PlayerManager>();
 
-        GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
-        if (playerObj != null)
-        {
-            playerTransform = playerObj.transform;
-            playerManager = playerObj.GetComponent<PlayerManager>();
-        }
+        if (playerTransform == null && playerManager != null)
+            playerTransform = playerManager.transform;
 
-        //ConfigurarPorTag();
+        if (maxHealth <= 0)
+            maxHealth = Mathf.Max(1, health);
 
-        //maxHealth = health;
-        //ActualizarUI();
+        health = Mathf.Clamp(health, 0, maxHealth);
+        CacheAnimatorParameters();
+        ForzarConfiguracionBarra();
+        ActualizarUI(instantaneo: true);
     }
-
-    //void ConfigurarPorTag()
-    //{
-    //    float speed = 3.5f;
-    //    float escala = 1f;
-
-    //    if (CompareTag("Enemy"))
-    //    {
-    //        health = 100;
-    //        speed = 3.5f;
-    //        escala = 1f;
-    //        damageToPlayer = 10;
-    //    }
-    //    else if (CompareTag("EnemyTank"))
-    //    {
-    //        health = 250;
-    //        speed = 1.8f;
-    //        escala = 1.4f;
-    //        damageToPlayer = 20;
-    //    }
-    //    else if (CompareTag("EnemyFast"))
-    //    {
-    //        health = 50;
-    //        speed = 6.5f;
-    //        escala = 0.75f;
-    //        damageToPlayer = 8;
-    //    }
-
-    //    transform.localScale = new Vector3(escala, escala, escala);
-
-    //    if (agent != null)
-    //    {
-    //        agent.speed = speed;
-    //        agent.stoppingDistance = Mathf.Max(0.5f, alcanceAtaqueReal - 0.5f);
-    //    }
-    //}
 
     void Update()
     {
-        if (isDead || playerTransform == null || playerManager == null)
+        ActualizarBarraSuave();
+
+        if (isDead)
+            return;
+
+        ActualizarAnimacionMovimiento();
+
+        if (playerTransform == null || playerManager == null)
             return;
 
         Vector3 posEnemigo = new Vector3(transform.position.x, 0f, transform.position.z);
@@ -119,13 +102,29 @@ public class receiveDamage : MonoBehaviour
 
     private void OnCollisionEnter(Collision collision)
     {
-        if (isDead || !collision.gameObject.CompareTag("Projectile"))
+        if (isDead || !collision.gameObject.CompareTag(projectileTag))
             return;
 
         Destroy(collision.gameObject);
+        AplicarDanio(damagePerHit);
+    }
 
-        health = Mathf.Max(0, health - 25);
-        ActualizarUI();
+    private void OnTriggerEnter(Collider other)
+    {
+        if (isDead || !other.CompareTag(projectileTag))
+            return;
+
+        Destroy(other.gameObject);
+        AplicarDanio(damagePerHit);
+    }
+
+    public void AplicarDanio(int cantidad)
+    {
+        if (isDead)
+            return;
+
+        health = Mathf.Max(0, health - Mathf.Max(0, cantidad));
+        ActualizarUI(instantaneo: false);
 
         if (health <= 0)
         {
@@ -133,60 +132,158 @@ public class receiveDamage : MonoBehaviour
         }
     }
 
-    void ActualizarUI()
+    private void CacheAnimatorParameters()
+    {
+        hasIsMovingParam = false;
+        hasDieTriggerParam = false;
+
+        if (animator == null || animator.runtimeAnimatorController == null)
+            return;
+
+        foreach (AnimatorControllerParameter param in animator.parameters)
+        {
+            if (param.name == isMovingParam && param.type == AnimatorControllerParameterType.Bool)
+                hasIsMovingParam = true;
+            else if (param.name == dieTriggerParam && param.type == AnimatorControllerParameterType.Trigger)
+                hasDieTriggerParam = true;
+        }
+    }
+
+    private void ForzarConfiguracionBarra()
+    {
+        if (healthBarFill == null)
+            return;
+
+        if (healthBarFill.type != Image.Type.Filled)
+        {
+            healthBarFill.type = Image.Type.Filled;
+            healthBarFill.fillMethod = Image.FillMethod.Horizontal;
+            healthBarFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+        }
+    }
+
+    private void ActualizarAnimacionMovimiento()
+    {
+        if (animator == null || !hasIsMovingParam)
+            return;
+
+        bool seMueve = false;
+        if (agent != null && agent.enabled && agent.isOnNavMesh)
+        {
+            seMueve = agent.velocity.sqrMagnitude > 0.04f;
+        }
+
+        animator.SetBool(isMovingParam, seMueve);
+    }
+
+    private void ActualizarUI(bool instantaneo)
     {
         if (healthText != null)
             healthText.text = health.ToString();
 
-        if (healthBarFill != null && maxHealth > 0)
+        float denom = maxHealth > 0 ? maxHealth : 100f;
+        targetFill = Mathf.Clamp01(health / denom);
+
+        if (healthBarFill == null)
+            return;
+
+        if (instantaneo || smoothBarSpeed <= 0f)
         {
-            float healthRatio = (float)health / maxHealth;
-            healthBarFill.fillAmount = healthRatio;
-            healthBarFill.color = Color.Lerp(lowHealthColor, fullHealthColor, healthRatio);
+            healthBarFill.fillAmount = targetFill;
+            healthBarFill.color = Color.Lerp(lowHealthColor, fullHealthColor, targetFill);
+        }
+    }
+
+    private void ActualizarBarraSuave()
+    {
+        if (healthBarFill == null || smoothBarSpeed <= 0f)
+            return;
+
+        if (!Mathf.Approximately(healthBarFill.fillAmount, targetFill))
+        {
+            healthBarFill.fillAmount = Mathf.MoveTowards(
+                healthBarFill.fillAmount,
+                targetFill,
+                smoothBarSpeed * Time.deltaTime
+            );
+            healthBarFill.color = Color.Lerp(lowHealthColor, fullHealthColor, healthBarFill.fillAmount);
         }
     }
 
     private void Die()
     {
-        if (isDead) return;
-        isDead = true;
+        if (isDead)
+            return;
 
-        // 1. Quita TODOS los colliders (padre e hijos) para eliminar la hitbox al instante
+        isDead = true;
+        ActualizarUI(instantaneo: true);
+
+        // 1. Desactiva colliders para evitar impactos extra durante la muerte
         foreach (Collider col in GetComponentsInChildren<Collider>())
         {
             col.enabled = false;
         }
 
-        // 2. Detiene el movimiento y colisión del NavMeshAgent
+        // 2. Detiene el NavMeshAgent de forma segura
         if (agent != null)
         {
-            agent.isStopped = true;
+            if (agent.enabled && agent.isOnNavMesh)
+            {
+                agent.isStopped = true;
+                agent.ResetPath();
+            }
             agent.enabled = false;
         }
 
-        // 3. Oculta la barra de vida flotante del enemigo al morir
+        // 3. Oculta HUD flotante del enemigo
         if (healthBarFill != null && healthBarFill.transform.parent != null)
             healthBarFill.transform.parent.gameObject.SetActive(false);
         if (healthText != null)
             healthText.gameObject.SetActive(false);
 
-        // 4. Reproduce sonido de muerte sin cortarse cuando desaparezca el cuerpo
+        // 4. Audio de muerte
         if (deathClip != null)
         {
-            AudioSource.PlayClipAtPoint(deathClip, transform.position);
+            if (deathAudioSource != null && deathAudioSource.enabled)
+                deathAudioSource.PlayOneShot(deathClip);
+            else
+                AudioSource.PlayClipAtPoint(deathClip, transform.position);
         }
 
-        // 5. Instancia y fuerza la reproducción de la explosión (incluso sus sub-partículas)
+        // 5. Partículas de muerte
         if (deathParticlesPrefab != null)
         {
-            ParticleSystem particles = Instantiate(deathParticlesPrefab, transform.position + particleOffset, Quaternion.identity);
+            ParticleSystem particles = Instantiate(
+                deathParticlesPrefab,
+                transform.position + particleOffset,
+                Quaternion.identity
+            );
             particles.gameObject.SetActive(true);
             particles.Play(true);
             Destroy(particles.gameObject, particleDestroyDelay);
         }
 
-       // 6. Suelta el Drop (si ya tienes dropPrefab para monedas/otros)
-        if (dropPrefab != null)
+        // 6. Animación de muerte
+        if (animator != null)
+        {
+            animator.enabled = true;
+            if (hasIsMovingParam)
+                animator.SetBool(isMovingParam, false);
+            if (hasDieTriggerParam)
+            {
+                animator.ResetTrigger(dieTriggerParam);
+                animator.SetTrigger(dieTriggerParam);
+            }
+        }
+
+        // 7. Aviso a navegación si existe
+        if (enemyNavigation != null && enemyNavigation.enabled)
+        {
+            enemyNavigation.SendMessage("Die", SendMessageOptions.DontRequireReceiver);
+        }
+
+        // 8. Drop extra solo si lo habilitás explícitamente
+        if (usarDropExtra && dropPrefab != null)
         {
             GameObject drop = Instantiate(dropPrefab, transform.position + dropOffset, Quaternion.identity);
             Rigidbody rb = drop.GetComponent<Rigidbody>();
@@ -197,20 +294,13 @@ public class receiveDamage : MonoBehaviour
             }
         }
 
-        // Suma la kill y tira el emblema con 25% desde PlayerManager
+        // 9. Registra kill y drop de emblema (25%) en PlayerManager
         PlayerManager pm = playerManager != null ? playerManager : FindFirstObjectByType<PlayerManager>();
         if (pm != null)
         {
             pm.RegistrarKill(transform.position, true);
         }
 
-        if (animator != null)
-            animator.SetTrigger("Die");
-
-        if (enemyNavigation != null)
-            enemyNavigation.Die();
-
-        // 7. Destruye el cuerpo completamente tras X segundos
         Destroy(gameObject, tiempoDesaparecer);
     }
 }

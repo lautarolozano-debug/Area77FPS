@@ -5,6 +5,8 @@ public class GameManager : MonoBehaviour
 {
     public static GameManager Instance;
 
+    private const string AbrirMenuKey = "GM_AbrirMenuInicial";
+
     [Header("Paneles de UI")]
     public GameObject mainMenuPanel;
     public GameObject hudPanel;
@@ -40,6 +42,14 @@ public class GameManager : MonoBehaviour
         if (pauseMenuPanel) pauseMenuPanel.SetActive(false);
         if (victoryPanel) victoryPanel.SetActive(false);
         if (defeatPanel) defeatPanel.SetActive(false);
+
+        bool forzarMenu = PlayerPrefs.GetInt(AbrirMenuKey, 0) == 1;
+        if (forzarMenu)
+        {
+            PlayerPrefs.SetInt(AbrirMenuKey, 0);
+            PlayerPrefs.Save();
+            if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
+        }
 
         bool tieneMenuActivo = mainMenuPanel != null && mainMenuPanel.activeSelf;
 
@@ -189,6 +199,9 @@ public class GameManager : MonoBehaviour
         PlayerManager player = FindFirstObjectByType<PlayerManager>();
         if (player != null) player.ReiniciarEstadisticasGuardadas();
 
+        PlayerPrefs.SetInt(AbrirMenuKey, 0);
+        PlayerPrefs.Save();
+
         isPaused = false;
         isGameOver = false;
         enMenuInicial = false;
@@ -197,7 +210,7 @@ public class GameManager : MonoBehaviour
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
-    // Botón "Menú Inicial": borra guardado y vuelve al menú
+    // Botón "Menú Inicial": borra guardado, recarga la escena y abre el menú limpio
     public void IrAlMenuInicial()
     {
         PlayerManager player = FindFirstObjectByType<PlayerManager>();
@@ -205,30 +218,22 @@ public class GameManager : MonoBehaviour
 
         isPaused = false;
         isGameOver = false;
+        Time.timeScale = 1f;
 
         if (!string.IsNullOrWhiteSpace(nombreEscenaMenu))
         {
-            Time.timeScale = 1f;
             SceneManager.LoadScene(nombreEscenaMenu);
+            return;
         }
-        else if (mainMenuPanel != null)
+
+        if (mainMenuPanel != null)
         {
-            enMenuInicial = true;
-            if (pauseMenuPanel) pauseMenuPanel.SetActive(false);
-            if (victoryPanel) victoryPanel.SetActive(false);
-            if (defeatPanel) defeatPanel.SetActive(false);
-            if (hudPanel) hudPanel.SetActive(false);
-            mainMenuPanel.SetActive(true);
-
-            if (player != null) player.ActualizarTextosGuardado();
-
-            Time.timeScale = 0f;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            PlayerPrefs.SetInt(AbrirMenuKey, 1);
+            PlayerPrefs.Save();
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         }
         else
         {
-            Time.timeScale = 1f;
             SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         }
     }

@@ -44,21 +44,8 @@ public class EnemyNavigation : MonoBehaviour
         if (audioSource == null)
             audioSource = GetComponent<AudioSource>();
 
-        if (CompareTag("EnemyFast"))
-        {
-            stepInterval = 0.25f; // Pasos más rápidos
-        }
-        else if (CompareTag("EnemyTank"))
-        {
-            stepInterval = 0.75f; // Pasos más lentos y pesados
-        }
-        else
-        {
-            stepInterval = 0.45f; // Ritmo normal ("Enemy")
-        }
-
         ChangeState(EnemyState.Idle);
-        InvokeRepeating("UpdateTarget", 0.5f, 0.5f);
+        InvokeRepeating(nameof(UpdateTarget), 0.5f, 0.5f);
     }
 
     void Update()
@@ -114,6 +101,17 @@ public class EnemyNavigation : MonoBehaviour
         return Vector3.Distance(posEnemigo, posJugador);
     }
 
+    private bool HasValidAnimatorController()
+    {
+        return enemyAnimator != null && enemyAnimator.runtimeAnimatorController != null;
+    }
+
+    private void SetMovingBool(bool value)
+    {
+        if (HasValidAnimatorController())
+            enemyAnimator.SetBool("IsMoving", value);
+    }
+
     public void ChangeState(EnemyState newState)
     {
         if (currentState == EnemyState.Dead && newState != EnemyState.Dead)
@@ -133,8 +131,7 @@ public class EnemyNavigation : MonoBehaviour
                     agent.ResetPath();
                 }
 
-                if (enemyAnimator != null)
-                    enemyAnimator.SetBool("IsMoving", false);
+                SetMovingBool(false);
                 break;
 
             case EnemyState.Chasing:
@@ -149,8 +146,7 @@ public class EnemyNavigation : MonoBehaviour
                 if (agent != null && agent.isOnNavMesh)
                     agent.isStopped = true;
 
-                if (enemyAnimator != null)
-                    enemyAnimator.SetBool("IsMoving", false);
+                SetMovingBool(false);
                 break;
 
             case EnemyState.Dead:
@@ -158,7 +154,7 @@ public class EnemyNavigation : MonoBehaviour
                 if (agent != null && agent.isOnNavMesh)
                     agent.isStopped = true;
 
-                if (enemyAnimator != null)
+                if (HasValidAnimatorController())
                 {
                     enemyAnimator.SetBool("IsMoving", false);
                     enemyAnimator.SetTrigger("Die");
@@ -172,8 +168,7 @@ public class EnemyNavigation : MonoBehaviour
         if (agent != null && agent.isOnNavMesh && !agent.isStopped)
             agent.isStopped = true;
 
-        if (enemyAnimator != null)
-            enemyAnimator.SetBool("IsMoving", false);
+        SetMovingBool(false);
     }
 
     private void HandleChasingState()
@@ -183,8 +178,7 @@ public class EnemyNavigation : MonoBehaviour
 
         bool isMoving = agent != null && agent.isOnNavMesh && agent.velocity.magnitude > 0.1f;
 
-        if (enemyAnimator != null)
-            enemyAnimator.SetBool("IsMoving", isMoving);
+        SetMovingBool(isMoving);
 
         if (isMoving && audioSource != null && walkClip != null && Time.time >= nextStepTime)
         {
@@ -198,8 +192,7 @@ public class EnemyNavigation : MonoBehaviour
         if (agent != null && agent.isOnNavMesh)
             agent.isStopped = true;
 
-        if (enemyAnimator != null)
-            enemyAnimator.SetBool("IsMoving", false);
+        SetMovingBool(false);
 
         if (target != null)
         {
@@ -213,8 +206,7 @@ public class EnemyNavigation : MonoBehaviour
         if (agent != null && agent.isOnNavMesh)
             agent.isStopped = true;
 
-        if (enemyAnimator != null)
-            enemyAnimator.SetBool("IsMoving", false);
+        SetMovingBool(false);
     }
 
     private void UpdateTarget()
